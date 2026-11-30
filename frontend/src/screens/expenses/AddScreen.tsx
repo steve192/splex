@@ -27,6 +27,7 @@ import { useLocationForm } from "../../shared/location/useLocationForm";
 import { cachedGet } from "../../shared/lib/offlineCache";
 import {
   loadRememberContextPreference,
+  rememberAddedExpenseContext,
   saveRememberContextPreference,
 } from "../../shared/lib/lastContextPreference";
 import {
@@ -85,6 +86,7 @@ import {
   nextPayerId,
   selectedExpenseContext,
   shouldApplyContextDefaults,
+  shouldDropLoadedContext,
   type LoadedExpenseContext,
 } from "./addScreenContextModel";
 import {
@@ -309,8 +311,9 @@ export function AddScreen({ route, navigation }: AddScreenProps) {
   }, [locationTrackingEnabled, route?.params?.resetKey]);
 
   // When opened from the navigation tab, restore the "Remember Group / Friend"
-  // checkbox and, if it is on, pre-populate the last context the user picked.
+  // checkbox and, if it is on, pre-populate the last context the user used.
   // Re-runs on resetKey so re-tapping the tab re-applies the remembered target.
+  // A remembered context that has been archived since is dropped once loaded.
   useEffect(() => {
     if (!calledFromNavigation) return;
     let cancelled = false;
@@ -477,6 +480,7 @@ export function AddScreen({ route, navigation }: AddScreenProps) {
 
   useEffect(() => {
     if (!contextId) return;
+    let cancelled = false;
     async function loadContext() {
       const activeContextId = contextId;
       if (activeContextId == null) return;
@@ -485,22 +489,22 @@ export function AddScreen({ route, navigation }: AddScreenProps) {
         pendingMutationId,
       });
 
-      if (contextType === "group") {
-        const group = await cachedGet<Group>(
-          api,
-          `/api/groups/${activeContextId}/`,
-        );
-        const loadedContext = loadedGroupContext(group);
-        applyLoadedContext(loadedContext, applyDefaults);
-        if (applyDefaults && loadedContext.defaultSplitMethod) {
-          setSplitMethod(loadedContext.defaultSplitMethod);
-        }
-      } else {
-        const friend = await cachedGet<Friend>(
-          api,
-          `/api/friends/${activeContextId}/`,
-        );
-        applyLoadedContext(loadedFriendContext(friend), applyDefaults);
+      const loadedContext =
+        contextType === "group"
+          ? loadedGroupContext(
+              await cachedGet<Group>(api, `/api/groups/${activeContextId}/`),
+            )
+          : loadedFriendContext(
+              await cachedGet<Friend>(api, `/api/friends/${activeContextId}/`),
+            );
+      if (cancelled) return;
+      if (shouldDropLoadedContext({ editing, loadedContext })) {
+        setContextId(null);
+        return;
+      }
+      applyLoadedContext(loadedContext, applyDefaults);
+      if (applyDefaults && loadedContext.defaultSplitMethod) {
+        setSplitMethod(loadedContext.defaultSplitMethod);
       }
       if (applyDefaults) {
         setSplitValues({});
@@ -512,12 +516,16 @@ export function AddScreen({ route, navigation }: AddScreenProps) {
       }
     }
     loadContext().catch(() => {
+      if (cancelled) return;
       if (editing) {
         setEditLoadFailed(true);
         setLoadingEditExpense(false);
       }
       setMessage(t("common.error"));
     });
+    return () => {
+      cancelled = true;
+    };
   }, [
     api,
     contextId,
@@ -605,7 +613,8 @@ export function AddScreen({ route, navigation }: AddScreenProps) {
     );
     setContextArchived(false);
     setArchivedContextOption(null);
-    // Only contexts chosen here (i.e. when opened from navigation) are remembered.
+    // Picking from the navigation entry point remembers the context right away;
+    // new expenses added from any entry point update it on save as well.
     if (calledFromNavigation && rememberContext) {
       saveRememberContextPreference({
         remember: true,
@@ -711,6 +720,9 @@ export function AddScreen({ route, navigation }: AddScreenProps) {
       });
       navigateAfterSave();
       if (!expenseId && !pendingMutationId) {
+        rememberAddedExpenseContext({ type: contextType, id: contextId }).catch(
+          () => undefined,
+        );
         prepareNextCreateDraft();
         setDescription("");
         setAmount("");
@@ -730,6 +742,9 @@ export function AddScreen({ route, navigation }: AddScreenProps) {
         );
         setMessage(t("expense.queued"));
         showSuccess({ icon: "cloud-check-outline" });
+        rememberAddedExpenseContext({ type: contextType, id: contextId }).catch(
+          () => undefined,
+        );
         prepareNextCreateDraft();
         navigateAfterSave();
       } else {
