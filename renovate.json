@@ -37,7 +37,7 @@
       "automerge": false
     },
     {
-      "description": "Frontend: Expo SDK-managed packages - versions are dictated by the installed Expo SDK (see expo/bundledNativeModules.json), so Renovate must not touch them; the expo-sdk-update workflow keeps them current instead",
+      "description": "Frontend: Expo SDK-managed packages - versions are dictated by the installed Expo SDK (see expo/bundledNativeModules.json and the SDK's related packages checked by `npx expo install --check`), so Renovate must not touch them; the expo-sdk-update workflow keeps them current instead",
       "matchManagers": [
         "npm"
       ],
@@ -61,9 +61,23 @@
         "react-native-worklets",
         "@react-native-async-storage/async-storage",
         "@react-native-community/netinfo",
-        "@types/react"
+        "@types/react",
+        "typescript"
       ],
       "enabled": false
+    },
+    {
+      "description": "Landing: astro check (@astrojs/check peers typescript ^5 || ^6) refuses TypeScript 7; keep TypeScript below 7 until astro check supports it",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "frontend-landing/**"
+      ],
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
     },
     {
       "description": "Frontend: other npm minor/patch updates - one PR per package so a single failure doesn't block the rest",
