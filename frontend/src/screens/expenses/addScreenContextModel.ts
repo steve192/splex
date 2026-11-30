@@ -80,6 +80,21 @@ export function loadedFriendContext(friend: Friend): LoadedExpenseContext {
   };
 }
 
+/**
+ * A new expense cannot be added to an archived context, so such a target (e.g.
+ * a remembered group that was archived since) is dropped instead of locking the
+ * form. Edits keep it so the existing expense opens read-only.
+ */
+export function shouldDropLoadedContext({
+  editing,
+  loadedContext,
+}: Readonly<{
+  editing: boolean;
+  loadedContext: LoadedExpenseContext;
+}>): boolean {
+  return !editing && loadedContext.archived;
+}
+
 export function nextPayerId(
   currentPayerId: number | null,
   loadedContext: LoadedExpenseContext,

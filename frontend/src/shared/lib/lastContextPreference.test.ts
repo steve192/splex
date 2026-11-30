@@ -18,6 +18,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 
 import {
   loadRememberContextPreference,
+  rememberAddedExpenseContext,
   saveRememberContextPreference
 } from "./lastContextPreference";
 
@@ -47,6 +48,26 @@ describe("remember context preference", () => {
   it("remembers being enabled even before a context is picked", async () => {
     await saveRememberContextPreference({ remember: true, context: null });
     expect(await loadRememberContextPreference()).toEqual({ remember: true, context: null });
+  });
+
+  it("updates the remembered context when an expense is added while enabled", async () => {
+    await saveRememberContextPreference({ remember: true, context: { type: "group", id: 5 } });
+    await rememberAddedExpenseContext({ type: "group", id: 7 });
+    expect(await loadRememberContextPreference()).toEqual({
+      remember: true,
+      context: { type: "group", id: 7 }
+    });
+  });
+
+  it("does not remember an added expense context while disabled", async () => {
+    await saveRememberContextPreference({ remember: false, context: null });
+    await rememberAddedExpenseContext({ type: "friendship", id: 3 });
+    expect(await loadRememberContextPreference()).toEqual({ remember: false, context: null });
+  });
+
+  it("does not remember an added expense context before opting in", async () => {
+    await rememberAddedExpenseContext({ type: "group", id: 7 });
+    expect(await loadRememberContextPreference()).toEqual({ remember: false, context: null });
   });
 
   it("ignores malformed stored context", async () => {

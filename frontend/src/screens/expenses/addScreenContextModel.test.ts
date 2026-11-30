@@ -10,6 +10,7 @@ import {
   nextPayerId,
   selectedExpenseContext,
   shouldApplyContextDefaults,
+  shouldDropLoadedContext,
 } from "./addScreenContextModel";
 
 const group: Group = {
@@ -89,6 +90,43 @@ describe("context defaults", () => {
       shouldApplyContextDefaults({
         hasLoadedExpense: false,
         pendingMutationId: "pending-1",
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("shouldDropLoadedContext", () => {
+  const archivedGroup: Group = { ...group, archived_at: "2026-11-01T10:00:00Z" };
+
+  it("drops an archived group as the target of a new expense", () => {
+    expect(
+      shouldDropLoadedContext({
+        editing: false,
+        loadedContext: loadedGroupContext(archivedGroup),
+      }),
+    ).toBe(true);
+  });
+
+  it("keeps an archived group when editing so the expense opens read-only", () => {
+    expect(
+      shouldDropLoadedContext({
+        editing: true,
+        loadedContext: loadedGroupContext(archivedGroup),
+      }),
+    ).toBe(false);
+  });
+
+  it("keeps active groups and friends", () => {
+    expect(
+      shouldDropLoadedContext({
+        editing: false,
+        loadedContext: loadedGroupContext(group),
+      }),
+    ).toBe(false);
+    expect(
+      shouldDropLoadedContext({
+        editing: false,
+        loadedContext: loadedFriendContext(friend),
       }),
     ).toBe(false);
   });

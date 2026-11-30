@@ -1,12 +1,13 @@
 /**
- * Remembers the last group/friend the user added an expense to, but only when
- * the Add screen is opened from the navigation tab (not when it was launched
- * from a specific group/friend with a pre-populated target).
+ * Remembers the last group/friend the user added an expense to, so the Add
+ * screen opened from the navigation tab can pre-select it.
  *
  * Two device-only values are kept:
  *  - a flag for whether the user opted in via the "Remember Group / Friend"
  *    checkbox, and
- *  - the last context (type + id) that was selected while the checkbox was on.
+ *  - the last context (type + id) that was picked from the navigation entry
+ *    point or that a new expense was added to (from any entry point) while the
+ *    checkbox was on.
  *
  * When the flag is off we clear the stored context so unchecking the box really
  * does mean "no pre-population next time".
@@ -68,4 +69,16 @@ export async function saveRememberContextPreference(
       ? AsyncStorage.setItem(LAST_CONTEXT_KEY, JSON.stringify(preference.context))
       : AsyncStorage.removeItem(LAST_CONTEXT_KEY)
   ]);
+}
+
+/**
+ * Records the context a new expense was just added to as the remembered target.
+ * Does nothing unless the user opted in to remembering.
+ */
+export async function rememberAddedExpenseContext(
+  context: RememberedContext
+): Promise<void> {
+  const { remember } = await loadRememberContextPreference();
+  if (!remember) return;
+  await saveRememberContextPreference({ remember: true, context });
 }
