@@ -58,7 +58,7 @@ RUN mkdir -p $ANDROID_HOME/cmdline-tools && \
         "ndk;27.1.12297006" \
         "cmake;3.22.1" \
         "platforms;android-36" \
-        "platforms;android-37" \
+        "platforms;android-37.0" \
         "platform-tools" \
         "cmdline-tools;latest" && \
     git config --global --add safe.directory /builder && \
